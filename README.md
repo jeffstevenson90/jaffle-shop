@@ -1,3 +1,29 @@
+# Case Study — The Jaffle Shop: One Trustworthy Answer Set for a Growing Sandwich Chain
+
+*An analytics-engineering capstone by Jeff Stevenson. This first part of the README is the case study: the business problem, the approach I took, and what the finished project proves. The dbt template documentation below it is kept as the setup and reference appendix. The design decisions and trade-offs are in [DESIGN.md](DESIGN.md); a résumé-ready summary is in [RESUME_SUMMARY.md](RESUME_SUMMARY.md).*
+
+## The business question
+
+The Jaffle Shop is a growing sandwich chain selling jaffles and drinks across several store locations. Its operational systems produce six raw tables — orders, order items, customers, products, stores, and supplies — in an e-commerce-style `ecom` schema. That raw data is not safe to report from: money is stored in cents, the same concept carries different names in different tables, and no raw table states its grain — so two people asking "what was revenue last month?" can honestly produce two different numbers.
+
+The business needs one trustworthy answer set: How much revenue do we make? Which products and locations drive it? How do new and returning customers behave? What does an order cost us in supplies, and what remains as gross profit? And every consumer of those answers has to compute them the same way, every time.
+
+## The approach
+
+I built a layered dbt project that turns the raw tables into a governed analytics layer:
+
+- **Staging — one model per raw table, and nothing more.** Six staging models sit 1:1 on the six sources and do only renaming, type, and unit standardization: money is converted from cents to dollars at exactly one point, and `store_id` becomes `location_id` everywhere. No joins, no business logic.
+- **Marts — where the business logic lives.** Facts are built at two deliberate grains — `order_items` at one row per item on an order, `orders` at one row per order — alongside a `customers` mart at one row per customer and thin conformed dimensions for locations, products, and supplies, so every fact joins the same dimension definitions.
+- **A governed semantic layer.** 29 metric definitions — revenue, food- and drink-revenue mix, gross profit, month-over-month revenue growth, average order value, and more — are defined once in dbt's semantic layer, with saved queries publishing the standard cuts. A metric defined once cannot drift between dashboards.
+- **Tests and documentation as part of the build.** YAML schema and data tests guard keys and values, dbt unit tests cover the two models whose logic is genuinely computational (the order-level food/drink rollup and the per-product supply-cost rollup), and every model and its important columns are documented in YAML next to the code.
+
+## What it proves
+
+The finished project is a small analytics product a stakeholder can actually use. Revenue, orders, customer behavior, and product and store performance can all be answered from the governed metrics instead of hand-written SQL against raw tables — and because the definitions live in one place, the answers agree with each other. Every model states its grain in writing, so "how many orders?" is a plain count at order grain rather than a distinct-count trap. Trust is enforced, not assumed: the tests fail the build when keys, values, or the money computations break. The one genuine approximation in the project — supply cost allocated at product grain, because the raw data does not record which physical supplies an individual item consumed — is documented as an approximation instead of being hidden.
+
+That is the analytics-engineering discipline this capstone sets out to demonstrate: raw operational data in, a tested and documented analytics layer out, and business questions answered from definitions governed once and used everywhere.
+
+---
 # 🥪 The Jaffle Shop 🦘
 
 This is a sandbox project for exploring the basic functionality and latest features of dbt. It's based on a fictional restaurant called the Jaffle Shop that serves [jaffles](https://en.wikipedia.org/wiki/Pie_iron).
